@@ -1,16 +1,41 @@
 {
   "categories": [
     {
-      "slug": "indian",
+      "slug": "indian-1",
       "urls": [
-        "https://www.superporn.com/search?q=indian",
-        "https://www.superporn.com/search/2?q=indian",
-        "https://www.superporn.com/search/3?q=indian",
-        "https://www.superporn.com/search/4?q=indian",
-        "https://www.superporn.com/search/5?q=indian",
+        "https://www.superporn.com/search?q=indian"
+      ]
+    },
+    {
+      "slug": "indian-2",
+      "urls": [
+        "https://www.superporn.com/search/2?q=indian"
+      ]
+    },
+    {
+      "slug": "indian-3",
+      "urls": [
+        "https://www.superporn.com/search/3?q=indian"
+      ]
+    },
+    {
+      "slug": "indian-4",
+      "urls": [
+        "https://www.superporn.com/search/4?q=indian"
+      ]
+    },
+    {
+      "slug": "indian-5",
+      "urls": [
+        "https://www.superporn.com/search/5?q=indian"
+      ]
+    },
+    {
+      "slug": "indian-6",
+      "urls": [
         "https://www.superporn.com/search/6?q=indian"
       ]
-    }
+    },
   ],
   "output_json": "super_playlist.json",
   "allowed_media_hosts": ["cdnst.superporn.com"],
