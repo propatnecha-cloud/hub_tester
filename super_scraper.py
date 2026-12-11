@@ -42,7 +42,12 @@ def media_ok(url, cfg):
     try:
         u = urlparse(url)
         hosts = cfg.get("allowed_media_hosts", ["cdnst.superporn.com"])
-        return (u.scheme == "https" and u.hostname in hosts
+        host = (u.hostname or "").lower()
+        # Media CDN is sharded: cdnst.superporn.com, cdnst7.superporn.com, etc.
+        permitted = host in [str(h).lower() for h in hosts]
+        if "cdnst.superporn.com" in hosts and re.fullmatch(r"cdnst\d*\.superporn\.com", host):
+            permitted = True
+        return (u.scheme == "https" and permitted
                 and bool(MEDIA_EXT.search(u.path))
                 and not any(x in u.path.lower() for x in BAD_URL))
     except (ValueError, TypeError):
@@ -131,6 +136,17 @@ def page_mp4_urls(driver, cfg):
             u = clean(u)
             if media_ok(u, cfg) and u not in found:
                 found.append(u)
+    except WebDriverException:
+        pass
+    # Chrome resource performance entries can contain MP4 requests even when
+    # video.currentSrc remains a blob: URL. Read only URLs actually observed.
+    try:
+        resource_urls = driver.execute_script("""
+            return performance.getEntriesByType('resource').map(e => e.name);
+        """) or []
+        for u in resource_urls:
+            if media_ok(u, cfg) and u not in found:
+                found.append(clean(u))
     except WebDriverException:
         pass
     return found
@@ -239,6 +255,8 @@ def scrape_video(driver, url, fallback, cfg, category):
         time.sleep(1)
     LOG.info("Observed target MP4 URLs=%d", len(found))
     selected = select_media(found)
+    if selected:
+        LOG.info("Captured actual playing-page MP4 host=%s url=%s", urlparse(selected).hostname, selected)
     if not selected:
         return None
     return {
@@ -298,21 +316,36 @@ def main():
     cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     out = resolve_output_path(cfg.get("output_json", "super_playlist.json"))
+    failed_out = out.with_name("super_failed.json")
+    summary_out = out.with_name("super_summary.json")
     LOG.info("Playlist output path: %s", out)
+
+    # No arbitrary 25-video limit: process all configured pages. Only media-confirmed
+    # entries enter the main playlist; unsuccessful pages are recorded separately.
     seen = set()
     records = []
+    failed = []
+    page_stats = []
     driver = None
+    attempts = 0
     try:
         driver = make_driver(cfg)
         for group in cfg.get("categories", []):
             category = group.get("slug", "search")
             for listing in group.get("urls", []):
                 LOG.info("Category %s listing: %s", category, listing)
+                stat = {"category": category, "listing_url": listing,
+                        "discovered": 0, "unique_attempted": 0,
+                        "duplicates_skipped": 0, "mp4_found": 0,
+                        "no_mp4": 0, "errors": 0}
+                page_stats.append(stat)
                 try:
                     discovered = extract_video_links(driver, listing, cfg)
                 except (WebDriverException, RuntimeError) as exc:
                     LOG.error("Listing failed: %s", exc)
+                    stat["error"] = str(exc)[:250]
                     continue
+                stat["discovered"] = len(discovered)
                 LOG.info("Found %d video pages", len(discovered))
                 items = list(discovered.items())
                 limit = int(cfg.get("max_videos_per_listing", 0))
@@ -320,29 +353,65 @@ def main():
                     items = items[:limit]
                 for i, (url, fallback) in enumerate(items, 1):
                     if url in seen:
+                        stat["duplicates_skipped"] += 1
                         continue
                     seen.add(url)
+                    stat["unique_attempted"] += 1
+                    attempts += 1
                     try:
                         item = scrape_video(driver, url, fallback, cfg, category)
                         if item:
                             records.append(item)
+                            stat["mp4_found"] += 1
                             atomic_json_write(out, records)
+                        else:
+                            stat["no_mp4"] += 1
+                            failed.append({"category": category, "page_url": url,
+                                           "listing_url": listing, "reason": "no_matching_mp4"})
                         LOG.info("Video %d/%d: stream=%s", i, len(items), bool(item))
                     except (TimeoutException, WebDriverException) as exc:
+                        stat["errors"] += 1
+                        failed.append({"category": category, "page_url": url,
+                                       "listing_url": listing, "reason": "browser_error",
+                                       "detail": str(exc)[:250]})
                         LOG.error("Browser problem for video %s: %s", url, str(exc)[:160])
                         try:
                             driver.quit()
                         except Exception:
                             pass
                         driver = make_driver(cfg)
-                    except Exception:
+                    except Exception as exc:
+                        stat["errors"] += 1
+                        failed.append({"category": category, "page_url": url,
+                                       "listing_url": listing, "reason": "exception",
+                                       "detail": str(exc)[:250]})
                         LOG.exception("Video failed: %s", url)
+                LOG.info("LISTING SUMMARY: %s discovered=%d new=%d duplicate=%d mp4=%d no_mp4=%d errors=%d",
+                         listing, stat["discovered"], stat["unique_attempted"],
+                         stat["duplicates_skipped"], stat["mp4_found"],
+                         stat["no_mp4"], stat["errors"])
     finally:
         if driver:
             try:
                 driver.quit()
             except Exception:
                 pass
+        summary = {
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "listing_pages": len(page_stats),
+            "total_links_discovered_including_duplicates": sum(x["discovered"] for x in page_stats),
+            "unique_video_pages_attempted": attempts,
+            "duplicate_video_links_skipped": sum(x["duplicates_skipped"] for x in page_stats),
+            "videos_with_matching_mp4": len(records),
+            "unresolved_videos": len(failed),
+            "per_listing": page_stats,
+        }
+        atomic_json_write(summary_out, summary)
+        atomic_json_write(failed_out, failed)
+        LOG.info("FINAL COUNTS: listed=%d unique_attempted=%d mp4_found=%d unresolved=%d",
+                 summary["total_links_discovered_including_duplicates"],
+                 attempts, len(records), len(failed))
+        LOG.info("Reports: %s and %s", summary_out, failed_out)
     if records:
         LOG.info("Saved %d video entries to %s", len(records), out)
     else:

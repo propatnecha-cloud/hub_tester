@@ -1,48 +1,25 @@
 {
   "categories": [
     {
-      "slug": "indian-1",
+      "slug": "indian",
       "urls": [
-        "https://www.superporn.com/search?q=indian"
-      ]
-    },
-    {
-      "slug": "indian-2",
-      "urls": [
-        "https://www.superporn.com/search/2?q=indian"
-      ]
-    },
-    {
-      "slug": "indian-3",
-      "urls": [
-        "https://www.superporn.com/search/3?q=indian"
-      ]
-    },
-    {
-      "slug": "indian-4",
-      "urls": [
-        "https://www.superporn.com/search/4?q=indian"
-      ]
-    },
-    {
-      "slug": "indian-5",
-      "urls": [
-        "https://www.superporn.com/search/5?q=indian"
-      ]
-    },
-    {
-      "slug": "indian-6",
-      "urls": [
+        "https://www.superporn.com/search?q=indian",
+        "https://www.superporn.com/search/2?q=indian",
+        "https://www.superporn.com/search/3?q=indian",
+        "https://www.superporn.com/search/4?q=indian",
+        "https://www.superporn.com/search/5?q=indian",
         "https://www.superporn.com/search/6?q=indian"
       ]
     }
   ],
   "output_json": "super_playlist.json",
-  "allowed_media_hosts": ["cdnst.superporn.com"],
+  "allowed_media_hosts": [
+    "cdnst.superporn.com"
+  ],
   "max_videos_per_listing": 0,
   "scroll_count": 3,
   "page_wait_seconds": 2,
-  "video_wait_seconds": 10,
+  "video_wait_seconds": 12,
   "page_load_timeout": 25,
   "script_timeout": 12,
   "block_ads": true,
