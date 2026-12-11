@@ -1,4 +1,4 @@
-name: Superporn Search Scraper
+name: Search Scraper
 
 on:
   workflow_dispatch:
