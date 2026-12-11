@@ -1,0 +1,93 @@
+name: Search Scraper
+
+on:
+  workflow_dispatch:
+  # GitHub cron is calendar-based. Check hourly, then gate runs by 22 elapsed hours.
+  schedule:
+    - cron: '37 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: super-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check whether 22 hours elapsed
+        id: due
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timezone, timedelta
+          from pathlib import Path
+          import os
+
+          stamp = Path('.super_last_success_utc')
+          due = True
+          if os.environ['EVENT_NAME'] == 'schedule' and stamp.exists():
+              try:
+                  last = datetime.fromisoformat(stamp.read_text(encoding='utf-8').strip().replace('Z', '+00:00'))
+                  if last.tzinfo is None:
+                      last = last.replace(tzinfo=timezone.utc)
+                  due = datetime.now(timezone.utc) - last >= timedelta(hours=22)
+              except ValueError:
+                  print('Invalid timestamp: running scraper to repair marker')
+          print(f'Run scraper: {due}')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write(f'run={str(due).lower()}\n')
+          PY
+
+      - name: Set up Python
+        if: steps.due.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        if: steps.due.outputs.run == 'true'
+        run: python -m pip install selenium beautifulsoup4
+
+      - name: Run scraper
+        if: steps.due.outputs.run == 'true'
+        run: python super_scraper.py --config super_config.json
+
+      - name: Save successful run timestamp
+        if: steps.due.outputs.run == 'true' && success()
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timezone
+          from pathlib import Path
+          Path('.super_last_success_utc').write_text(
+              datetime.now(timezone.utc).isoformat(timespec='seconds') + '\n',
+              encoding='utf-8'
+          )
+          PY
+
+      - name: Upload output
+        if: steps.due.outputs.run == 'true' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: super-playlist
+          path: super_playlist.json
+          if-no-files-found: ignore
+
+      - name: Commit playlist and timestamp
+        if: steps.due.outputs.run == 'true' && success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add super_playlist.json .super_last_success_utc
+          if ! git diff --cached --quiet; then
+            git commit -m "Update playlist and 22h refresh marker"
+            git push
+          fi
