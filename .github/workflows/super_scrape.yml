@@ -1,4 +1,4 @@
-name: Search Scraper
+name: Superporn Search Scraper
 
 on:
   workflow_dispatch:
@@ -78,7 +78,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: super-playlist
-          path: super_playlist.json
+          path: |
+            super_playlist.json
+            super_failed.json
+            super_summary.json
           if-no-files-found: ignore
 
       - name: Commit playlist and timestamp
@@ -86,7 +89,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add super_playlist.json .super_last_success_utc
+          git add super_playlist.json super_failed.json super_summary.json .super_last_success_utc
           if ! git diff --cached --quiet; then
             git commit -m "Update playlist and 22h refresh marker"
             git push
