@@ -1,10 +1,10 @@
 {
-  "generated_at_utc": "2026-12-24T06:34:57+00:00",
+  "generated_at_utc": "2026-12-25T05:40:03+00:00",
   "listing_pages": 6,
   "total_links_discovered_including_duplicates": 264,
-  "unique_video_pages_attempted": 255,
-  "duplicate_video_links_skipped": 9,
-  "videos_with_matching_mp4": 255,
+  "unique_video_pages_attempted": 252,
+  "duplicate_video_links_skipped": 12,
+  "videos_with_matching_mp4": 252,
   "unresolved_videos": 0,
   "per_listing": [
     {
@@ -51,9 +51,9 @@
       "category": "indian",
       "listing_url": "https://www.superporn.com/search/3?q=indian",
       "discovered": 56,
-      "unique_attempted": 54,
-      "duplicates_skipped": 2,
-      "mp4_found": 54,
+      "unique_attempted": 51,
+      "duplicates_skipped": 5,
+      "mp4_found": 51,
       "no_mp4": 0,
       "errors": 0
     },
